@@ -91,9 +91,9 @@ def _update_topic_mastery(user_id: str, subject_id: str | None, topic: str, corr
                 """
                 SELECT id, attempts_count, correct_count, total_questions, avg_time_seconds
                 FROM topic_mastery
-                WHERE user_id = %s AND topic_name = %s AND (subject_id = %s OR (%s IS NULL AND subject_id IS NULL))
+                WHERE user_id = %s AND topic_name = %s AND subject_id IS NOT DISTINCT FROM %s::uuid
                 """,
-                (user_id, topic, subject_id, subject_id),
+                (user_id, topic, subject_id),
             )
             existing = cur.fetchone()
             if existing:

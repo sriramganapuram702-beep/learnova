@@ -245,3 +245,75 @@ def test_flashcards_sm2_and_planner():
             assert rev.json()["interval_days"] >= 1
     finally:
         _cleanup_user(uid)
+
+
+def test_quiz_generate_and_submit_with_and_without_subject():
+    uid, _, headers = _create_verified_user("student")
+    try:
+        with TestClient(app) as client:
+            # 1. Quiz without subject_id (tests topic_mastery subject_id IS NULL path)
+            gen1 = client.post(
+                "/api/v1/assessments/quizzes/generate",
+                json={
+                    "topic": "Binary Search",
+                    "difficulty": "easy",
+                    "question_type": "mcq",
+                    "num_questions": 2,
+                },
+                headers=headers,
+            )
+            assert gen1.status_code == 200, gen1.text
+            q1 = gen1.json()["quiz"]
+            qs1 = gen1.json()["questions"]
+            sub1 = client.post(
+                f"/api/v1/assessments/quizzes/{q1['id']}/submit",
+                json={
+                    "answers": [
+                        {"question_id": q["id"], "selected_answer": q["options"][0]["option_key"] if q.get("options") else "A", "time_spent_seconds": 5}
+                        for q in qs1
+                    ],
+                    "time_taken_seconds": 10,
+                },
+                headers=headers,
+            )
+            assert sub1.status_code == 200, sub1.text
+            assert "accuracy_pct" in sub1.json()
+
+            # 2. Quiz with a created subject_id
+            subj = client.post(
+                "/api/v1/subjects",
+                json={"name": "Algorithms", "code": "CS201"},
+                headers=headers,
+            )
+            assert subj.status_code == 200, subj.text
+            sid = subj.json()["subject"]["id"]
+
+            gen2 = client.post(
+                "/api/v1/assessments/quizzes/generate",
+                json={
+                    "subject_id": sid,
+                    "topic": "Merge Sort",
+                    "difficulty": "medium",
+                    "question_type": "mcq",
+                    "num_questions": 2,
+                },
+                headers=headers,
+            )
+            assert gen2.status_code == 200, gen2.text
+            q2 = gen2.json()["quiz"]
+            qs2 = gen2.json()["questions"]
+            sub2 = client.post(
+                f"/api/v1/assessments/quizzes/{q2['id']}/submit",
+                json={
+                    "answers": [
+                        {"question_id": q["id"], "selected_answer": q["options"][0]["option_key"] if q.get("options") else "A", "time_spent_seconds": 5}
+                        for q in qs2
+                    ],
+                    "time_taken_seconds": 12,
+                },
+                headers=headers,
+            )
+            assert sub2.status_code == 200, sub2.text
+            assert "accuracy_pct" in sub2.json()
+    finally:
+        _cleanup_user(uid)
