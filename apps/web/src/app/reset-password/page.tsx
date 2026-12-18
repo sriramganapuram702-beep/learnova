@@ -3,6 +3,7 @@
 import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 function ResetInner() {
@@ -11,6 +12,7 @@ function ResetInner() {
   const [email, setEmail] = useState(search.get("email") || "");
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
@@ -43,33 +45,55 @@ function ResetInner() {
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {!token && (
             <>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Email"
-                className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm"
-              />
-              <input
-                type="text"
-                required
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                placeholder="6-digit OTP code"
-                className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm font-mono"
-              />
+              <div>
+                <label htmlFor="reset-email" className="block text-xs font-semibold uppercase text-[var(--muted)] mb-1">Email</label>
+                <input
+                  id="reset-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="reset-otp" className="block text-xs font-semibold uppercase text-[var(--muted)] mb-1">6-Digit OTP</label>
+                <input
+                  id="reset-otp"
+                  type="text"
+                  required
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  placeholder="6-digit OTP code"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm font-mono"
+                />
+              </div>
             </>
           )}
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="New password (8+ chars)"
-            className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm"
-          />
+          <div>
+            <label htmlFor="reset-password" className="block text-xs font-semibold uppercase text-[var(--muted)] mb-1">New Password</label>
+            <div className="relative">
+              <input
+                id="reset-password"
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="New password (8+ chars)"
+                className="w-full px-3 pr-10 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[var(--muted)]"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
           <button disabled={loading} className="w-full py-2.5 rounded-xl btn-primary text-sm font-semibold">
             {loading ? "Updating..." : "Reset Password"}
           </button>

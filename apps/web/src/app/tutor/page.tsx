@@ -14,6 +14,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { MarkdownView } from "@/components/MarkdownView";
 import { apiFetch } from "@/lib/api";
 
 export default function TutorPage() {
@@ -252,13 +253,13 @@ export default function TutorPage() {
               messages.map((m) => (
                 <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
                   <div
-                    className={`max-w-3xl rounded-2xl px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed ${
+                    className={`max-w-3xl rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                       m.role === "user"
-                        ? "bg-indigo-600 text-white"
+                        ? "bg-indigo-600 text-white whitespace-pre-wrap"
                         : "bg-[var(--surface-2)] border border-[var(--border)]"
                     }`}
                   >
-                    {m.content}
+                    {m.role === "user" ? m.content : <MarkdownView content={m.content} />}
                     {m.citations && m.citations.length > 0 && (
                       <div className="mt-3 pt-2 border-t border-[var(--border)] flex flex-wrap gap-1.5">
                         {m.citations.map((cit: any, idx: number) => (

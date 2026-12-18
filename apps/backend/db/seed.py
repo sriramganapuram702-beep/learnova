@@ -567,6 +567,25 @@ def seed() -> None:
                     ),
                 ),
             )
+            # Optional Admin Seed (only when ADMIN_SEED_EMAIL and ADMIN_SEED_PASSWORD are set)
+            admin_email = (os.getenv("ADMIN_SEED_EMAIL") or "").strip().lower()
+            admin_pwd = os.getenv("ADMIN_SEED_PASSWORD") or ""
+            if admin_email and len(admin_pwd) >= 8:
+                import bcrypt
+                pwd_hash = bcrypt.hashpw(admin_pwd.encode("utf-8"), bcrypt.gensalt(rounds=12)).decode("utf-8")
+                cur.execute(
+                    """
+                    INSERT INTO users (email, password_hash, full_name, role, is_email_verified, onboarding_completed, plan_tier)
+                    VALUES (%s, %s, 'Learnova Admin', 'admin', TRUE, TRUE, 'admin')
+                    ON CONFLICT (email) DO NOTHING
+                    RETURNING id
+                    """,
+                    (admin_email, pwd_hash),
+                )
+                adm = cur.fetchone()
+                if adm:
+                    cur.execute("INSERT INTO user_profiles (user_id) VALUES (%s) ON CONFLICT DO NOTHING", (adm[0],))
+                    cur.execute("INSERT INTO subscriptions (user_id, plan_tier, docs_limit, ai_daily_limit, compiler_daily_limit) VALUES (%s, 'admin', 99999, 99999, 99999) ON CONFLICT DO NOTHING", (adm[0],))
         conn.commit()
     print(f"Seeded {len(CODING_PROBLEMS)} coding problems, {len(ACHIEVEMENTS)} achievements, and {len(LANGUAGES)} languages.")
 

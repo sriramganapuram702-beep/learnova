@@ -69,6 +69,9 @@ def test_auth_login_invalid_and_rbac_isolation():
 
             # Unauthenticated check (fresh client without login cookies)
             with TestClient(app) as anon_client:
+                sess = anon_client.get("/api/v1/auth/session")
+                assert sess.status_code == 200
+                assert sess.json()["authenticated"] is False
                 unauth = anon_client.get("/api/v1/analytics/dashboard")
                 assert unauth.status_code == 401
 

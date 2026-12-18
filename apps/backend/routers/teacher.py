@@ -3,8 +3,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field
 from core.database import get_db
 from core.security import require_role, sanitize_text
+from services.ai_service import check_ai_quota, generate_json
 
 router = APIRouter(prefix="/api/v1/teacher", tags=["Teacher Dashboard"])
+
+
+class CourseExamCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=255)
+    topic: str = Field(min_length=2, max_length=255)
+    num_questions: int = Field(default=6, ge=1, le=30)
+    duration_minutes: int = Field(default=20, ge=5, le=180)
 
 
 class CourseCreate(BaseModel):
@@ -169,3 +177,61 @@ def review_exam_submission(attempt_id: str, payload: ReviewSubmissionRequest, us
             )
         conn.commit()
     return {"reviewed": True}
+
+
+@router.post("/courses/{course_id}/exams")
+def publish_course_exam(course_id: str, payload: CourseExamCreate, user: dict[str, Any] = Depends(require_role("teacher", "admin"))):
+    check_ai_quota(user["id"], user["plan_tier"])
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, title FROM courses WHERE id = %s AND teacher_id = %s AND deleted_at IS NULL", (course_id, user["id"]))
+            course = cur.fetchone()
+            if not course:
+                raise HTTPException(status_code=404, detail="Course not found.")
+
+    generated = generate_json(
+        prompt=(
+            f"Generate {payload.num_questions} assessment questions for course '{course['title']}' on topic '{payload.topic}'. "
+            "Return JSON: `{\"questions\": [{\"question_type\": \"mcq\"|\"short_answer\", \"prompt\": string, "
+            "\"options\": [4 strings if mcq else []], \"correct_answer\": string, \"explanation\": string, \"marks\": number}]}`."
+        ),
+        user_id=user["id"],
+        feature="teacher_course_exam",
+    )["data"].get("questions", [])
+
+    total_marks = sum(float(q.get("marks", 2)) for q in generated)
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO examinations (creator_id, course_id, title, duration_minutes, total_marks)
+                VALUES (%s, %s, %s, %s, %s) RETURNING *
+                """,
+                (user["id"], course_id, sanitize_text(payload.title), payload.duration_minutes, total_marks),
+            )
+            exam = cur.fetchone()
+            exam_id = str(exam["id"])
+            for idx, q in enumerate(generated):
+                cur.execute(
+                    """
+                    INSERT INTO questions (topic, question_type, prompt, correct_answer, explanation, marks, order_index)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id
+                    """,
+                    (sanitize_text(payload.topic), q.get("question_type", "mcq"), q["prompt"], q.get("correct_answer", ""), q.get("explanation", ""), float(q.get("marks", 2)), idx),
+                )
+                qid = cur.fetchone()["id"]
+                cur.execute("INSERT INTO exam_questions (exam_id, question_id, order_index) VALUES (%s, %s, %s)", (exam_id, qid, idx))
+                for oi, opt_t in enumerate(q.get("options", [])):
+                    cur.execute(
+                        "INSERT INTO question_options (question_id, option_key, option_text, is_correct) VALUES (%s, %s, %s, %s)",
+                        (qid, chr(65 + oi), opt_t, opt_t.strip().lower() == str(q.get("correct_answer", "")).strip().lower()),
+                    )
+            cur.execute("SELECT student_id FROM course_enrollments WHERE course_id = %s", (course_id,))
+            for stu in cur.fetchall():
+                cur.execute(
+                    "INSERT INTO notifications (user_id, title, message, category, link_path) VALUES (%s, %s, %s, 'exam', '/exams')",
+                    (stu["student_id"], f"New Course Exam: {payload.title}", f"Published in {course['title']}. Open Mock Exams to begin."),
+                )
+        conn.commit()
+    exam["id"] = exam_id
+    return {"exam": exam, "question_count": len(generated)}

@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Download, NotebookPen, Save, Sparkles, Trash2 } from "lucide-react";
+import { Download, Eye, NotebookPen, Pencil, Save, Sparkles, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { MarkdownView } from "@/components/MarkdownView";
 import { apiFetch } from "@/lib/api";
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -27,6 +28,7 @@ export default function NotesPage() {
   const [activeNote, setActiveNote] = useState<any | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
+  const [previewMode, setPreviewMode] = useState(true);
 
   const [topic, setTopic] = useState("");
   const [subjectId, setSubjectId] = useState("");
@@ -100,6 +102,7 @@ export default function NotesPage() {
   }
 
   async function deleteNote(id: string) {
+    if (!window.confirm("Delete this note permanently?")) return;
     await apiFetch(`/api/v1/notes/${id}`, { method: "DELETE" });
     if (activeNote?.id === id) setActiveNote(null);
     await loadAll();
@@ -203,6 +206,13 @@ export default function NotesPage() {
                     className="flex-1 font-bold text-lg bg-transparent border-b border-[var(--border)] pb-1 focus:outline-none focus:border-indigo-500"
                   />
                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode(!previewMode)}
+                      className="px-3 py-1.5 rounded-xl btn-secondary text-xs font-semibold flex items-center gap-1"
+                    >
+                      {previewMode ? <><Pencil className="w-3.5 h-3.5" /> Edit</> : <><Eye className="w-3.5 h-3.5" /> Preview</>}
+                    </button>
                     <button onClick={saveEdits} className="px-3 py-1.5 rounded-xl btn-primary text-xs font-semibold flex items-center gap-1">
                       <Save className="w-3.5 h-3.5" /> Save
                     </button>
@@ -214,12 +224,18 @@ export default function NotesPage() {
                     </a>
                   </div>
                 </div>
-                <textarea
-                  rows={18}
-                  value={editContent}
-                  onChange={(e) => setEditContent(e.target.value)}
-                  className="w-full p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm font-mono leading-relaxed focus:outline-none focus:border-indigo-500"
-                />
+                {previewMode ? (
+                  <div className="p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] max-h-[480px] overflow-y-auto">
+                    <MarkdownView content={editContent} />
+                  </div>
+                ) : (
+                  <textarea
+                    rows={18}
+                    value={editContent}
+                    onChange={(e) => setEditContent(e.target.value)}
+                    className="w-full p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm font-mono leading-relaxed focus:outline-none focus:border-indigo-500"
+                  />
+                )}
               </div>
             )}
           </div>

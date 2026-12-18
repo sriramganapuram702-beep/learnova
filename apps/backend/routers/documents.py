@@ -251,7 +251,7 @@ def get_document_detail(document_id: str, user: dict[str, Any] = Depends(get_cur
 
 
 @router.get("/{document_id}/download")
-def download_document(document_id: str, user: dict[str, Any] = Depends(get_current_user)):
+def download_document(document_id: str, inline: bool = False, user: dict[str, Any] = Depends(get_current_user)):
     with get_db() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT original_filename, mime_type, storage_url FROM documents WHERE id = %s AND user_id = %s AND deleted_at IS NULL", (document_id, user["id"]))
@@ -261,10 +261,11 @@ def download_document(document_id: str, user: dict[str, Any] = Depends(get_curre
             if not doc["storage_url"]:
                 raise HTTPException(status_code=404, detail="Binary file not stored in blob storage.")
     data = fetch_private_blob(doc["storage_url"])
+    disp = "inline" if inline else "attachment"
     return Response(
         content=data,
         media_type=doc["mime_type"],
-        headers={"Content-Disposition": f'attachment; filename="{doc["original_filename"]}"'},
+        headers={"Content-Disposition": f'{disp}; filename="{doc["original_filename"]}"'},
     )
 
 

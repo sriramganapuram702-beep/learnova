@@ -33,6 +33,7 @@ export default function DocumentsPage() {
   const [noteText, setNoteText] = useState("");
   const [highlightText, setHighlightText] = useState("");
   const [activePage, setActivePage] = useState(1);
+  const [showOriginalPreview, setShowOriginalPreview] = useState(false);
 
   async function loadAll() {
     const [dRes, sRes] = await Promise.all([
@@ -133,6 +134,7 @@ export default function DocumentsPage() {
   }
 
   async function deleteDoc(id: string) {
+    if (!window.confirm("Delete this document and its indexed vectors?")) return;
     await apiFetch(`/api/v1/documents/${id}`, { method: "DELETE" });
     if (activeDoc?.document?.id === id) setActiveDoc(null);
     await loadAll();
@@ -297,10 +299,19 @@ export default function DocumentsPage() {
                     <h2 className="font-bold text-lg">{activeDoc.document.title}</h2>
                     <p className="text-xs text-[var(--muted)]">{activeDoc.document.extracted_summary}</p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button onClick={addBookmark} className="px-3 py-1.5 rounded-xl btn-secondary text-xs flex items-center gap-1">
                       <Bookmark className="w-3.5 h-3.5 text-amber-400" /> Bookmark p.{activePage}
                     </button>
+                    {activeDoc.document.storage_url && (
+                      <button
+                        type="button"
+                        onClick={() => setShowOriginalPreview(!showOriginalPreview)}
+                        className="px-3 py-1.5 rounded-xl btn-secondary text-xs"
+                      >
+                        {showOriginalPreview ? "Extracted Text" : "Original Preview"}
+                      </button>
+                    )}
                     <a
                       href={`/api/v1/documents/${activeDoc.document.id}/download`}
                       className="px-3 py-1.5 rounded-xl btn-secondary text-xs flex items-center gap-1"
@@ -309,6 +320,22 @@ export default function DocumentsPage() {
                     </a>
                   </div>
                 </div>
+
+                {showOriginalPreview && activeDoc.document.storage_url ? (
+                  activeDoc.document.mime_type?.startsWith("image/") ? (
+                    <img
+                      src={`/api/v1/documents/${activeDoc.document.id}/download?inline=1`}
+                      alt={activeDoc.document.title}
+                      className="max-h-96 rounded-xl border border-[var(--border)] mx-auto"
+                    />
+                  ) : (
+                    <iframe
+                      src={`/api/v1/documents/${activeDoc.document.id}/download?inline=1`}
+                      title={activeDoc.document.title}
+                      className="w-full h-96 rounded-xl border border-[var(--border)] bg-white"
+                    />
+                  )
+                ) : null}
 
                 {/* Page selector */}
                 <div className="flex flex-wrap gap-1.5">

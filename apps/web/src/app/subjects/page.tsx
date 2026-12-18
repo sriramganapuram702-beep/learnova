@@ -63,6 +63,7 @@ export default function SubjectsPage() {
   }
 
   async function deleteSubject(id: string) {
+    if (!window.confirm("Delete this subject?")) return;
     await apiFetch(`/api/v1/subjects/${id}`, { method: "DELETE" });
     setSelectedId(null);
     await loadSubjects();

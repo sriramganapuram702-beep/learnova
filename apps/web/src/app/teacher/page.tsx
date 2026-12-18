@@ -13,6 +13,9 @@ export default function TeacherPage() {
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [studentEmail, setStudentEmail] = useState("");
   const [students, setStudents] = useState<any[]>([]);
+  const [examTitle, setExamTitle] = useState("");
+  const [examTopic, setExamTopic] = useState("");
+  const [publishingExam, setPublishingExam] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
@@ -79,6 +82,27 @@ export default function TeacherPage() {
     await loadOverview();
   }
 
+  async function publishCourseExam(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedCourseId) return;
+    setPublishingExam(true);
+    setErr("");
+    try {
+      const res = await apiFetch<{ question_count: number }>(`/api/v1/teacher/courses/${selectedCourseId}/exams`, {
+        method: "POST",
+        body: JSON.stringify({ title: examTitle, topic: examTopic, num_questions: 6, duration_minutes: 20 }),
+      });
+      setExamTitle("");
+      setExamTopic("");
+      setMsg(`Published course assessment (${res.question_count} questions) to enrolled students!`);
+      await loadOverview();
+    } catch (e2) {
+      setErr((e2 as Error).message);
+    } finally {
+      setPublishingExam(false);
+    }
+  }
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -130,6 +154,13 @@ export default function TeacherPage() {
                     </div>
                   ))}
                 </div>
+                <form onSubmit={publishCourseExam} className="pt-3 border-t border-[var(--border)] grid sm:grid-cols-3 gap-2">
+                  <input required value={examTitle} onChange={(e) => setExamTitle(e.target.value)} placeholder="Assessment Title" className="px-3 py-2 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-xs" />
+                  <input required value={examTopic} onChange={(e) => setExamTopic(e.target.value)} placeholder="Topic" className="px-3 py-2 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-xs" />
+                  <button disabled={publishingExam} className="px-3 py-2 rounded-xl btn-primary text-xs font-semibold">
+                    {publishingExam ? "Publishing..." : "Publish Course Exam"}
+                  </button>
+                </form>
               </>
             )}
           </div>

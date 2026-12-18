@@ -66,11 +66,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      const data = await apiFetch<{ user: UserProfile; limits: AuthContextValue["limits"] }>("/api/v1/auth/me");
-      setUser(data.user);
-      setLimits(data.limits);
-      if (data.user?.theme_preference === "light" || data.user?.theme_preference === "dark") {
-        applyTheme(data.user.theme_preference);
+      const data = await apiFetch<{ authenticated: boolean; user: UserProfile | null; limits: AuthContextValue["limits"] }>("/api/v1/auth/session");
+      if (data.authenticated && data.user) {
+        setUser(data.user);
+        setLimits(data.limits);
+        if (data.user.theme_preference === "light" || data.user.theme_preference === "dark") {
+          applyTheme(data.user.theme_preference);
+        }
+      } else {
+        setUser(null);
+        setLimits(null);
       }
     } catch {
       setUser(null);

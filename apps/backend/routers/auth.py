@@ -378,6 +378,21 @@ def reset_password(payload: ResetPasswordRequest, request: Request):
     return {"message": "Password reset successfully. Please sign in with your new password."}
 
 
+@router.get("/session")
+def get_session_status(request: Request, response: Response):
+    if not request.cookies.get("learnova_access") and not request.cookies.get("learnova_refresh") and not request.headers.get("authorization"):
+        return {"authenticated": False, "user": None, "limits": None}
+    try:
+        user = get_current_user(request, response)
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT docs_limit, ai_daily_limit, compiler_daily_limit FROM subscriptions WHERE user_id = %s", (user["id"],))
+                sub = cur.fetchone() or {"docs_limit": 15, "ai_daily_limit": 50, "compiler_daily_limit": 40}
+        return {"authenticated": True, "user": user, "limits": sub}
+    except HTTPException:
+        return {"authenticated": False, "user": None, "limits": None}
+
+
 @router.get("/me")
 def get_me(user: dict[str, Any] = Depends(get_current_user)):
     with get_db() as conn:

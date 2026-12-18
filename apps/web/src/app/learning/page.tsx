@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Camera, Headphones, PenTool, Sparkles, Volume2 } from "lucide-react";
+import { Camera, CheckCircle2, Headphones, PenTool, Save, Sparkles, Volume2, XCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { MarkdownView } from "@/components/MarkdownView";
+import { MermaidDiagram } from "@/components/MermaidDiagram";
 import { apiFetch } from "@/lib/api";
 
 export default function LearningStudioPage() {
@@ -15,22 +17,30 @@ export default function LearningStudioPage() {
   const [saveAsNote, setSaveAsNote] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
 
   // Whiteboard
   const [wbTopic, setWbTopic] = useState("");
   const [wbType, setWbType] = useState("flowchart");
   const [whiteboards, setWhiteboards] = useState<any[]>([]);
   const [activeWb, setActiveWb] = useState<any | null>(null);
+  const [wbCodeEdit, setWbCodeEdit] = useState("");
+  const [showWbCode, setShowWbCode] = useState(false);
 
   // Audio / Transcript
   const [transcript, setTranscript] = useState("");
   const [transcriptRes, setTranscriptRes] = useState<any | null>(null);
+  const [quizAnswers, setQuizAnswers] = useState<Record<number, string>>({});
+  const [quizChecked, setQuizChecked] = useState(false);
 
   useEffect(() => {
     apiFetch<{ whiteboards: any[] }>("/api/v1/studio/whiteboards")
       .then((r) => {
         setWhiteboards(r.whiteboards || []);
-        if (r.whiteboards?.length) setActiveWb(r.whiteboards[0]);
+        if (r.whiteboards?.length) {
+          setActiveWb(r.whiteboards[0]);
+          setWbCodeEdit(r.whiteboards[0].mermaid_code || "");
+        }
       })
       .catch(() => {});
   }, []);
@@ -75,12 +85,14 @@ export default function LearningStudioPage() {
     e.preventDefault();
     setBusy(true);
     setErr("");
+    setMsg("");
     try {
       const res = await apiFetch<{ whiteboard: any }>("/api/v1/studio/whiteboards/generate", {
         method: "POST",
         body: JSON.stringify({ topic: wbTopic, diagram_type: wbType }),
       });
       setActiveWb(res.whiteboard);
+      setWbCodeEdit(res.whiteboard.mermaid_code || "");
       setWhiteboards((prev) => [res.whiteboard, ...prev]);
     } catch (e2) {
       setErr((e2 as Error).message);
@@ -89,10 +101,27 @@ export default function LearningStudioPage() {
     }
   }
 
+  async function saveWhiteboardEdits() {
+    if (!activeWb) return;
+    const res = await apiFetch<{ whiteboard: any }>("/api/v1/studio/whiteboards/save", {
+      method: "POST",
+      body: JSON.stringify({
+        title: activeWb.title,
+        diagram_type: activeWb.diagram_type,
+        mermaid_code: wbCodeEdit,
+        annotations_json: activeWb.annotations_json || [],
+      }),
+    });
+    setActiveWb(res.whiteboard);
+    setMsg("Whiteboard diagram saved!");
+  }
+
   async function processTranscript(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setErr("");
+    setQuizAnswers({});
+    setQuizChecked(false);
     try {
       const res = await apiFetch<{ result: any }>("/api/v1/studio/transcript/process", {
         method: "POST",
@@ -116,7 +145,7 @@ export default function LearningStudioPage() {
               Image & Handwriting Doubt Solver, Interactive AI Whiteboard, and Audio/Transcript Processor.
             </p>
           </div>
-          <div className="flex gap-2 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border)] text-xs font-semibold">
+          <div className="flex flex-wrap gap-2 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border)] text-xs font-semibold">
             <button onClick={() => setTab("doubt")} className={`px-3 py-2 rounded-lg flex items-center gap-1.5 ${tab === "doubt" ? "bg-indigo-600 text-white" : "text-[var(--muted)]"}`}>
               <Camera className="w-3.5 h-3.5" /> Image Doubt Solver
             </button>
@@ -130,6 +159,7 @@ export default function LearningStudioPage() {
         </div>
 
         {err && <div className="p-3 rounded-xl bg-red-500/10 text-red-400 text-sm">{err}</div>}
+        {msg && <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 text-sm">{msg}</div>}
 
         {tab === "doubt" && (
           <div className="grid lg:grid-cols-2 gap-6">
@@ -171,8 +201,12 @@ export default function LearningStudioPage() {
 
             <div className="card-surface p-5">
               <h2 className="font-bold mb-3">Step-by-Step Verified Solution</h2>
-              <div className="p-4 rounded-xl bg-[var(--surface-2)] min-h-[280px] text-sm whitespace-pre-wrap leading-relaxed">
-                {solution || "Upload an image or enter a problem on the left to view the step-by-step solution."}
+              <div className="p-4 rounded-xl bg-[var(--surface-2)] min-h-[280px]">
+                {solution ? (
+                  <MarkdownView content={solution} />
+                ) : (
+                  <p className="text-sm text-[var(--muted)]">Upload an image or enter a problem on the left to view the step-by-step solution.</p>
+                )}
               </div>
             </div>
           </div>
@@ -199,15 +233,64 @@ export default function LearningStudioPage() {
               </button>
             </form>
 
+            {whiteboards.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                {whiteboards.slice(0, 8).map((wb) => (
+                  <button
+                    key={wb.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveWb(wb);
+                      setWbCodeEdit(wb.mermaid_code || "");
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
+                      activeWb?.id === wb.id ? "bg-indigo-600 text-white" : "btn-secondary"
+                    }`}
+                  >
+                    {wb.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {activeWb && (
               <div className="card-surface p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-bold text-lg">{activeWb.title}</h2>
-                  <span className="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-400">{activeWb.diagram_type}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-lg">{activeWb.title}</h2>
+                    <span className="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-400">{activeWb.diagram_type}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowWbCode(!showWbCode)}
+                      className="px-3 py-1.5 rounded-xl btn-secondary text-xs font-semibold"
+                    >
+                      {showWbCode ? "Hide Diagram Source" : "Edit Diagram Source"}
+                    </button>
+                    {showWbCode && (
+                      <button
+                        type="button"
+                        onClick={saveWhiteboardEdits}
+                        className="px-3 py-1.5 rounded-xl btn-primary text-xs font-semibold flex items-center gap-1"
+                      >
+                        <Save className="w-3.5 h-3.5" /> Save Board
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 text-xs font-mono overflow-x-auto whitespace-pre-wrap">
-                  {activeWb.mermaid_code}
-                </pre>
+
+                {showWbCode && (
+                  <textarea
+                    rows={6}
+                    value={wbCodeEdit}
+                    onChange={(e) => setWbCodeEdit(e.target.value)}
+                    className="w-full p-3 rounded-xl bg-slate-950 text-slate-100 border border-slate-800 text-xs font-mono"
+                  />
+                )}
+
+                <MermaidDiagram code={wbCodeEdit || activeWb.mermaid_code} title={activeWb.title} />
+
                 {activeWb.annotations_json?.[0]?.steps && (
                   <div className="grid sm:grid-cols-2 gap-4 text-xs">
                     <div className="p-3 rounded-xl bg-[var(--surface-2)]">
@@ -245,11 +328,12 @@ export default function LearningStudioPage() {
                 {busy ? "Processing Transcript..." : "Summarize & Build Quiz"}
               </button>
             </form>
-            <div className="card-surface p-5 space-y-3">
+            <div className="card-surface p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="font-bold">Audio Summary & Quiz</h2>
+                <h2 className="font-bold">Audio Summary & Interactive Quiz</h2>
                 {transcriptRes?.summary && (
                   <button
+                    type="button"
                     onClick={() => window.speechSynthesis?.speak(new SpeechSynthesisUtterance(transcriptRes.summary))}
                     className="px-3 py-1.5 rounded-xl btn-secondary text-xs flex items-center gap-1"
                   >
@@ -258,14 +342,57 @@ export default function LearningStudioPage() {
                 )}
               </div>
               {transcriptRes ? (
-                <div className="space-y-3 text-sm">
-                  <p className="p-3 rounded-xl bg-[var(--surface-2)]">{transcriptRes.summary}</p>
+                <div className="space-y-4 text-sm">
+                  <p className="p-3 rounded-xl bg-[var(--surface-2)] leading-relaxed">{transcriptRes.summary}</p>
                   <ul className="list-disc pl-5 text-xs space-y-1 text-[var(--muted)]">
                     {(transcriptRes.key_takeaways || []).map((k: string, i: number) => <li key={i}>{k}</li>)}
                   </ul>
+
+                  {Array.isArray(transcriptRes.quiz_questions) && transcriptRes.quiz_questions.length > 0 && (
+                    <div className="pt-3 border-t border-[var(--border)] space-y-3">
+                      <div className="font-bold text-sm">Transcript Comprehension Quiz</div>
+                      {transcriptRes.quiz_questions.map((q: any, qIdx: number) => {
+                        const chosen = quizAnswers[qIdx];
+                        return (
+                          <div key={qIdx} className="p-3 rounded-xl bg-[var(--surface-2)] text-xs space-y-2">
+                            <div className="font-semibold">Q{qIdx + 1}. {q.prompt}</div>
+                            <div className="grid sm:grid-cols-2 gap-1.5">
+                              {(q.options || []).map((opt: string) => (
+                                <button
+                                  type="button"
+                                  key={opt}
+                                  onClick={() => setQuizAnswers((prev) => ({ ...prev, [qIdx]: opt }))}
+                                  className={`p-2 rounded-lg border text-left ${
+                                    chosen === opt ? "border-indigo-500 bg-indigo-600/20 font-semibold" : "border-[var(--border)] bg-[var(--surface)]"
+                                  }`}
+                                >
+                                  {opt}
+                                </button>
+                              ))}
+                            </div>
+                            {quizChecked && (
+                              <div className={`flex items-start gap-1.5 pt-1 ${chosen === q.correct_answer ? "text-emerald-400" : "text-red-400"}`}>
+                                {chosen === q.correct_answer ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" /> : <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />}
+                                <span>
+                                  Answer: <strong>{q.correct_answer}</strong> {q.explanation ? `— ${q.explanation}` : ""}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => setQuizChecked(true)}
+                        className="px-4 py-2 rounded-xl btn-primary text-xs font-semibold"
+                      >
+                        Check Transcript Answers
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
-                <p className="text-xs text-[var(--muted)]">Paste a transcript on the left to listen to summaries and generate questions.</p>
+                <p className="text-xs text-[var(--muted)]">Paste a transcript on the left to listen to summaries and generate interactive questions.</p>
               )}
             </div>
           </div>

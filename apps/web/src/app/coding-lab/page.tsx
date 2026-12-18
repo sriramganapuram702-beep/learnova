@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Editor from "@monaco-editor/react";
 import {
@@ -13,9 +13,12 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Search,
   Send,
   Sparkles,
   Terminal,
+  Wand2,
+  X,
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -46,6 +49,11 @@ function CodingLabInner() {
   const [publicTests, setPublicTests] = useState<any[]>([]);
 
   const [code, setCode] = useState("");
+  const [tabs, setTabs] = useState<{ id: string; name: string; language: string; code: string }[]>([
+    { id: "tab-1", name: "main", language: "python", code: "" },
+  ]);
+  const [activeTabId, setActiveTabId] = useState("tab-1");
+  const editorRef = useRef<any>(null);
   const [stdin, setStdin] = useState("");
   const [customTests, setCustomTests] = useState<{ input_data: string; expected_output: string }[]>([]);
   const [leftTab, setLeftTab] = useState<"problems" | "saved" | "history">("problems");
@@ -284,6 +292,28 @@ function CodingLabInner() {
             <button onClick={handleReset} className="p-2 rounded-xl btn-secondary" title="Reset starter code">
               <RotateCcw className="w-4 h-4" />
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (editorRef.current?.getAction("editor.action.formatDocument")) {
+                  editorRef.current.getAction("editor.action.formatDocument").run();
+                } else {
+                  setCode((prev) => prev.split("\n").map((l) => l.replace(/\s+$/, "")).join("\n"));
+                }
+              }}
+              className="p-2 rounded-xl btn-secondary"
+              title="Format Code"
+            >
+              <Wand2 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => editorRef.current?.getAction("editor.action.startFindReplaceAction")?.run()}
+              className="p-2 rounded-xl btn-secondary"
+              title="Find & Replace"
+            >
+              <Search className="w-4 h-4" />
+            </button>
             <button onClick={handleSaveProgram} className="p-2 rounded-xl btn-secondary" title="Save program">
               <Save className="w-4 h-4" />
             </button>
@@ -408,14 +438,69 @@ function CodingLabInner() {
               </div>
             )}
 
-            {/* Monaco Editor */}
+            {/* Monaco Editor with Multiple Tabs */}
             <div className="card-surface overflow-hidden">
+              <div className="flex items-center gap-1 px-2 py-1.5 bg-[var(--surface-2)] border-b border-[var(--border)] overflow-x-auto text-xs">
+                {tabs.map((t) => (
+                  <div
+                    key={t.id}
+                    onClick={() => {
+                      setTabs((prev) => prev.map((x) => (x.id === activeTabId ? { ...x, code, language: selectedLang } : x)));
+                      setActiveTabId(t.id);
+                      setCode(t.code);
+                      setSelectedLang(t.language);
+                    }}
+                    className={`flex items-center gap-1.5 px-3 py-1 rounded-lg cursor-pointer ${
+                      activeTabId === t.id ? "bg-indigo-600 text-white font-semibold" : "text-[var(--muted)] hover:text-[var(--fg)]"
+                    }`}
+                  >
+                    <span>{t.name}.{t.language === "cpp" ? "cpp" : t.language === "python" ? "py" : t.language}</span>
+                    {tabs.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const nextTabs = tabs.filter((x) => x.id !== t.id);
+                          setTabs(nextTabs);
+                          if (activeTabId === t.id && nextTabs[0]) {
+                            setActiveTabId(nextTabs[0].id);
+                            setCode(nextTabs[0].code);
+                            setSelectedLang(nextTabs[0].language);
+                          }
+                        }}
+                        className="opacity-75 hover:opacity-100"
+                        aria-label="Close tab"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const savedTabs = tabs.map((x) => (x.id === activeTabId ? { ...x, code, language: selectedLang } : x));
+                    const newId = `tab-${Date.now()}`;
+                    const tmpl = languages.find((l) => l.slug === selectedLang)?.starter_template || "";
+                    setTabs([...savedTabs, { id: newId, name: `scratch${savedTabs.length + 1}`, language: selectedLang, code: tmpl }]);
+                    setActiveTabId(newId);
+                    setCode(tmpl);
+                  }}
+                  className="px-2 py-1 rounded-lg hover:bg-[var(--surface)] text-[var(--muted)] flex items-center gap-1"
+                  title="New tab"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tab
+                </button>
+              </div>
               <Editor
                 height="340px"
                 language={MONACO_LANG[selectedLang] || "python"}
                 theme={theme === "dark" ? "vs-dark" : "light"}
                 value={code}
                 onChange={handleCodeChange}
+                onMount={(editor) => {
+                  editorRef.current = editor;
+                }}
                 options={{
                   minimap: { enabled: false },
                   fontSize: 14,

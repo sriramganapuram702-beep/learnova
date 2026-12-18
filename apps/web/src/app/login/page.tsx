@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, ArrowRight } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 
@@ -12,6 +12,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -20,12 +21,20 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      const res = await apiFetch<{ user: { onboarding_completed: boolean } }>("/api/v1/auth/login", {
+      const res = await apiFetch<{ user: { onboarding_completed: boolean; role: string } }>("/api/v1/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
       await refreshUser();
-      router.push(res.user.onboarding_completed ? "/dashboard" : "/onboarding");
+      if (!res.user.onboarding_completed) {
+        router.push("/onboarding");
+      } else if (res.user.role === "teacher") {
+        router.push("/teacher");
+      } else if (res.user.role === "admin") {
+        router.push("/admin");
+      } else {
+        router.push("/dashboard");
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -56,10 +65,13 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)] mb-1.5">Email</label>
+            <label htmlFor="login-email" className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)] mb-1.5">
+              Email
+            </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id="login-email"
                 type="email"
                 required
                 value={email}
@@ -72,7 +84,9 @@ export default function LoginPage() {
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Password</label>
+              <label htmlFor="login-password" className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Password
+              </label>
               <Link href="/forgot-password" className="text-xs text-indigo-400 hover:underline">
                 Forgot password?
               </Link>
@@ -80,13 +94,22 @@ export default function LoginPage() {
             <div className="relative">
               <Lock className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
-                type="password"
+                id="login-password"
+                type={showPassword ? "text" : "password"}
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm focus:outline-none focus:border-indigo-500"
+                className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm focus:outline-none focus:border-indigo-500"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[var(--muted)] hover:text-[var(--fg)]"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 

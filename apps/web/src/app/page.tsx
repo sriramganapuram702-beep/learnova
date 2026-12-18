@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -13,10 +13,12 @@ import {
   FileText,
   GraduationCap,
   Layers,
+  Menu,
   ShieldCheck,
   Sparkles,
   Terminal,
   UploadCloud,
+  X,
 } from "lucide-react";
 
 const DEMO_TABS = [
@@ -77,6 +79,16 @@ export default function LandingPage() {
   const [activeDemo, setActiveDemo] = useState("tutor");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [legalModal, setLegalModal] = useState<"privacy" | "terms" | "contact" | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!legalModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLegalModal(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [legalModal]);
 
   const demo = DEMO_TABS.find((t) => t.id === activeDemo) || DEMO_TABS[0];
 
@@ -84,9 +96,17 @@ export default function LandingPage() {
     <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center">L</div>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden p-2 rounded-xl hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center shrink-0">L</div>
             <div>
               <span className="font-bold text-lg tracking-tight">Learnova</span>
               <span className="hidden sm:inline ml-2 text-xs px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 font-medium">
@@ -101,15 +121,35 @@ export default function LandingPage() {
             <a href="#pricing" className="hover:text-[var(--fg)]">Pricing</a>
             <a href="#faq" className="hover:text-[var(--fg)]">FAQ</a>
           </nav>
-          <div className="flex items-center gap-3">
-            <Link href="/login" className="px-4 py-2 rounded-xl text-sm font-medium btn-secondary">
+          <div className="flex items-center gap-2.5">
+            <Link href="/login" className="px-3.5 sm:px-4 py-2 rounded-xl text-sm font-medium btn-secondary">
               Login
             </Link>
-            <Link href="/register" className="px-4 py-2 rounded-xl text-sm font-semibold btn-primary flex items-center gap-1.5">
+            <Link href="/register" className="px-3.5 sm:px-4 py-2 rounded-xl text-sm font-semibold btn-primary flex items-center gap-1.5">
               Get Started <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
+        {mobileMenuOpen && (
+          <nav className="md:hidden border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3 flex flex-col gap-2 text-sm">
+            {[
+              ["#features", "Features"],
+              ["#demo", "Live Demo"],
+              ["#languages", "Coding Lab"],
+              ["#pricing", "Pricing"],
+              ["#faq", "FAQ"],
+            ].map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 rounded-xl hover:bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--fg)]"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+        )}
       </header>
 
       {/* Hero */}
@@ -138,19 +178,20 @@ export default function LandingPage() {
       {/* Interactive Product Demo */}
       <section id="demo" className="max-w-6xl mx-auto px-4 sm:px-6 pb-20">
         <div className="card-surface p-4 sm:p-6">
-          <div className="flex flex-wrap gap-2 pb-4 border-b border-[var(--border)]">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 pb-4 border-b border-[var(--border)]">
             {DEMO_TABS.map((tab) => {
               const Icon = tab.icon;
               const active = tab.id === activeDemo;
               return (
                 <button
+                  type="button"
                   key={tab.id}
                   onClick={() => setActiveDemo(tab.id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition ${
+                  className={`flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                     active ? "bg-indigo-600 text-white" : "bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--fg)]"
                   }`}
                 >
-                  <Icon className="w-4 h-4" /> {tab.label}
+                  <Icon className="w-4 h-4 shrink-0" /> <span className="truncate">{tab.label}</span>
                 </button>
               );
             })}
@@ -222,14 +263,14 @@ export default function LandingPage() {
         <div className="card-surface p-6 sm:p-8">
           <h3 className="text-2xl font-bold mb-2">Supported Coding Languages</h3>
           <p className="text-sm text-[var(--muted)] mb-6">Compiled & executed inside isolated sandbox containers with custom stdin and test suites.</p>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
               ["Python 3 (3.13)", "CPython runtime, tracebacks & DSA"],
               ["C (GCC 14.1)", "ISO C compilation & pointer debugging"],
               ["C++ (GCC 14.1)", "STL algorithms & competitive speed"],
               ["Java (JDK 17)", "Class compilation & OOP execution"],
             ].map(([lang, sub]) => (
-              <div key={lang} className="p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border)]">
+              <div key={lang} className="p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] flex flex-col justify-between">
                 <div className="font-bold text-indigo-400">{lang}</div>
                 <div className="text-xs text-[var(--muted)] mt-1">{sub}</div>
               </div>
@@ -251,7 +292,7 @@ export default function LandingPage() {
             ["Sample Educator — Faculty", "Created a Data Structures course, enrolled 40 learners, reviewed descriptive exam scripts, and saw class weak spots immediately."],
           ].map(([who, quote]) => (
             <div key={who} className="card-surface p-6 text-sm">
-              <p className="text-[var(--muted)] leading-relaxed">"{quote}"</p>
+              <p className="text-[var(--muted)] leading-relaxed">&ldquo;{quote}&rdquo;</p>
               <div className="mt-4 font-semibold text-indigo-400">{who}</div>
             </div>
           ))}
@@ -311,11 +352,13 @@ export default function LandingPage() {
           {FAQS.map((item, idx) => (
             <div key={item.q} className="card-surface overflow-hidden">
               <button
+                type="button"
+                aria-expanded={openFaq === idx}
                 onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                className="w-full px-5 py-4 flex items-center justify-between text-left font-semibold text-sm sm:text-base"
+                className="w-full px-5 py-4 flex items-center justify-between text-left font-semibold text-sm sm:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 rounded-2xl"
               >
                 <span>{item.q}</span>
-                <ChevronDown className={`w-4 h-4 transition-transform ${openFaq === idx ? "rotate-180" : ""}`} />
+                <ChevronDown className={`w-4 h-4 shrink-0 ml-2 transition-transform ${openFaq === idx ? "rotate-180" : ""}`} />
               </button>
               {openFaq === idx && (
                 <div className="px-5 pb-4 text-sm text-[var(--muted)] leading-relaxed">{item.a}</div>
@@ -327,23 +370,41 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="border-t border-[var(--border)] bg-[var(--surface)] py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[var(--muted)]">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-indigo-400" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-[var(--muted)]">
+          <div className="flex items-start sm:items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5 sm:mt-0" />
             <span>© {new Date().getFullYear()} Learnova — Upload Anything. Learn Everything. Prepare Smarter.</span>
           </div>
           <div className="flex items-center gap-5">
-            <button onClick={() => setLegalModal("privacy")} className="hover:text-[var(--fg)]">Privacy Policy</button>
-            <button onClick={() => setLegalModal("terms")} className="hover:text-[var(--fg)]">Terms of Service</button>
-            <button onClick={() => setLegalModal("contact")} className="hover:text-[var(--fg)]">Contact</button>
+            <button type="button" onClick={() => setLegalModal("privacy")} className="hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded">Privacy Policy</button>
+            <button type="button" onClick={() => setLegalModal("terms")} className="hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded">Terms of Service</button>
+            <button type="button" onClick={() => setLegalModal("contact")} className="hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded">Contact</button>
           </div>
         </div>
       </footer>
 
       {legalModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setLegalModal(null)}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="legal-modal-title"
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          onClick={() => setLegalModal(null)}
+        >
           <div className="card-surface max-w-lg w-full p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-xl font-bold capitalize">{legalModal === "privacy" ? "Privacy Policy" : legalModal === "terms" ? "Terms of Service" : "Contact Learnova"}</h3>
+            <div className="flex items-center justify-between gap-3">
+              <h3 id="legal-modal-title" className="text-xl font-bold capitalize">
+                {legalModal === "privacy" ? "Privacy Policy" : legalModal === "terms" ? "Terms of Service" : "Contact Learnova"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setLegalModal(null)}
+                aria-label="Close modal"
+                className="p-1.5 rounded-lg hover:bg-[var(--surface-2)] text-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
             <p className="mt-3 text-sm text-[var(--muted)] leading-relaxed">
               {legalModal === "privacy" &&
                 "Learnova strictly isolates each learner's uploaded study documents, private annotations, conversations, and assessment history. Uploaded files are stored privately and never shared publicly in the community."}
@@ -352,7 +413,7 @@ export default function LandingPage() {
               {legalModal === "contact" &&
                 "Reach platform support at sriramganapuram702@gmail.com or open a moderation/support request from inside your Settings panel."}
             </p>
-            <button onClick={() => setLegalModal(null)} className="mt-5 px-4 py-2 rounded-xl btn-primary text-sm font-semibold">
+            <button type="button" onClick={() => setLegalModal(null)} className="mt-5 px-4 py-2 rounded-xl btn-primary text-sm font-semibold">
               Close
             </button>
           </div>
